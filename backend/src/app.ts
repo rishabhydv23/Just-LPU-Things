@@ -48,6 +48,7 @@ app.use(helmet({
 
 const allowedOrigins = [
     env.FRONTEND_URL,
+    'https://justlputhings.com',
     'https://www.justlputhings.com',
     'https://just-lpu-things.vercel.app',
     ...(env.NODE_ENV !== 'production' ? ['http://localhost:3000', 'http://localhost:3001'] : [])
