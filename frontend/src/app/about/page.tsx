@@ -1,6 +1,5 @@
 import { Footer } from '@/components/layout/LandingComponents'
 import { Heart, Award } from 'lucide-react'
-import Image from 'next/image'
 
 export default function AboutPage() {
     return (
@@ -36,15 +35,25 @@ export default function AboutPage() {
                         </div>
                     </div>
 
-                    <div className="relative aspect-square rounded-[3rem] overflow-hidden shadow-2xl rotate-3 hover:rotate-0 transition-transform duration-700">
-                        <Image
-                            src="/assets/peer-tutor.jpg"
-                            alt="Peer Tutor Recognition"
-                            fill
-                            className="object-cover"
-                        />
-                        <div className="absolute inset-x-0 bottom-0 p-8 bg-gradient-to-t from-black/80 to-transparent">
-                            <p className="text-white text-xs font-bold uppercase tracking-widest opacity-80">Recognition Ceremony &bull; LPU</p>
+                    <div className="p-10 rounded-[3rem] bg-surface border border-border/50 shadow-xl space-y-6">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold uppercase tracking-widest">
+                            <Award className="w-4 h-4" /> Recognition &bull; LPU
+                        </div>
+                        <h3 className="text-2xl font-heading font-semibold text-foreground leading-snug">
+                            Peer Tutor &mdash; Division of Student Relationship
+                        </h3>
+                        <p className="text-base text-muted-foreground leading-relaxed">
+                            Awarded a Certificate of Excellence for mentoring fellow students across core engineering subjects. Every guide on this platform follows that same exam-night clarity.
+                        </p>
+                        <div className="pt-4 border-t border-border/50 grid grid-cols-2 gap-4 text-sm">
+                            <div>
+                                <p className="font-semibold text-foreground">8,000+ Students</p>
+                                <p className="text-muted-foreground">Helped across semesters</p>
+                            </div>
+                            <div>
+                                <p className="font-semibold text-foreground">100% Free</p>
+                                <p className="text-muted-foreground">Notes, PYQs &amp; lectures</p>
+                            </div>
                         </div>
                     </div>
                 </div>

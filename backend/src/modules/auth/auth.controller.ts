@@ -55,10 +55,17 @@ export class AuthController {
                 }
             });
         } catch (err) {
-            // Clear poisoned cookies
-            res.clearCookie('accessToken');
-            res.clearCookie('refreshToken');
-            res.clearCookie('refreshFamily');
+            // Clear poisoned cookies with matching attributes so browsers actually remove them in production
+            const isProd = env.NODE_ENV === 'production';
+            const clearOpts = {
+                httpOnly: true,
+                secure: isProd,
+                sameSite: isProd ? 'none' as const : 'lax' as const,
+                path: '/'
+            };
+            res.clearCookie('accessToken', clearOpts);
+            res.clearCookie('refreshToken', clearOpts);
+            res.clearCookie('refreshFamily', clearOpts);
             next(err);
         }
     }

@@ -5,7 +5,7 @@ export const adminMaterialUploadSchema = z.object({
     semester: z.string().optional(),
     title: z.string().min(5, 'Title must be at least 5 characters').max(150),
     description: z.string().max(1000).optional(),
-    category: z.enum(['notes', 'ppt', 'pyqs', 'midterm', 'ca']).default('notes'),
+    category: z.enum(['notes', 'ppt', 'pyqs', 'midterm', 'ca', 'syllabus']).default('notes'),
     unit: z.string().max(10).optional(),
     youtube_url: z.string().url('Invalid YouTube URL').max(255).optional(),
 });
@@ -14,7 +14,7 @@ export const adminMaterialUpdateSchema = z.object({
     title: z.string().min(5).max(150).optional(),
     description: z.string().max(1000).optional(),
     status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
-    category: z.enum(['notes', 'ppt', 'pyqs', 'midterm', 'ca']).optional(),
+    category: z.enum(['notes', 'ppt', 'pyqs', 'midterm', 'ca', 'syllabus']).optional(),
     unit: z.string().max(10).optional(),
     youtube_url: z.string().url('Invalid YouTube URL').max(255).optional(),
 });

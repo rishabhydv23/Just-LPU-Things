@@ -2,7 +2,15 @@ import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { pool } from '../config/db';
 
+// Bounded daily cache (ipHash -> YYYY-MM-DD) to avoid hammering PostgreSQL on every API call
+const MAX_VISITOR_CACHE = 15000;
+const dailyVisitorCache = new Map<string, string>();
+
 export const visitorTracker = async (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'OPTIONS') {
+        return next();
+    }
+
     // Skip logging for specific paths to keep data clean
     const excludedPaths = ['/api/v1/health', '/api/v1/admin', '/api/v1/discovery'];
     if (excludedPaths.some(path => req.originalUrl.startsWith(path))) {
@@ -11,10 +19,20 @@ export const visitorTracker = async (req: Request, res: Response, next: NextFunc
 
     try {
         // Extract IP (handling proxies like Render/Cloudflare)
-        const ip = (req.headers['x-forwarded-for'] as string || req.socket.remoteAddress || 'unknown').split(',')[0];
+        const ip = (req.headers['x-forwarded-for'] as string || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
 
         // Hash IP for privacy (GDPR/Compliance friendly)
         const ipHash = crypto.createHash('sha256').update(ip).digest('hex');
+        const today = new Date().toISOString().slice(0, 10);
+
+        // Only record once per IP per day to protect DB pool under high concurrency
+        if (dailyVisitorCache.get(ipHash) === today) {
+            return next();
+        }
+        if (dailyVisitorCache.size >= MAX_VISITOR_CACHE) {
+            dailyVisitorCache.clear();
+        }
+        dailyVisitorCache.set(ipHash, today);
 
         // Log the visit (fire and forget for performance)
         pool.query(
@@ -23,21 +41,14 @@ export const visitorTracker = async (req: Request, res: Response, next: NextFunc
         ).catch((err: any) => console.error('[VISITOR:LOG:ERR]', err));
 
         // Aggregate into daily_platform_stats (fire and forget)
-        // Only increment total_active_users if this IP hasn't been seen today
         pool.query(`
             INSERT INTO daily_platform_stats (date, total_views, total_active_users, total_new_users)
-            VALUES (
-                CURRENT_DATE, 
-                1, 
-                CASE WHEN EXISTS (SELECT 1 FROM visitor_logs WHERE ip_hash = $1 AND visited_at >= CURRENT_DATE) THEN 0 ELSE 1 END,
-                0
-            )
+            VALUES (CURRENT_DATE, 1, 1, 0)
             ON CONFLICT (date)
             DO UPDATE SET 
                 total_views = daily_platform_stats.total_views + 1,
-                total_active_users = daily_platform_stats.total_active_users + 
-                    CASE WHEN EXISTS (SELECT 1 FROM visitor_logs WHERE ip_hash = $1 AND visited_at >= CURRENT_DATE) THEN 0 ELSE 1 END
-        `, [ipHash]).catch((err: any) => console.error('[DAILY:STATS:ERR]', err));
+                total_active_users = daily_platform_stats.total_active_users + 1
+        `).catch((err: any) => console.error('[DAILY:STATS:ERR]', err));
 
     } catch (err) {
         console.error('[VISITOR:TRACKER:ERR]', err);

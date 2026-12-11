@@ -137,6 +137,7 @@ export default function AdminDashboard() {
 
     // --- State: Subject Creation ---
     const [newSubjectName, setNewSubjectName] = useState('')
+    const [newSubjectCode, setNewSubjectCode] = useState('')
     const [newSubjectSem, setNewSubjectSem] = useState('1')
 
     // --- State: Edit Material ---
@@ -196,7 +197,7 @@ export default function AdminDashboard() {
     })
 
     const createSubjectMutation = useMutation({
-        mutationFn: async (data: { name: string, semesterNumber: number }) => {
+        mutationFn: async (data: { name: string, code?: string, semesterNumber: number }) => {
             return await apiClient('/admin/subjects', {
                 method: 'POST',
                 body: JSON.stringify(data)
@@ -207,6 +208,7 @@ export default function AdminDashboard() {
             queryClient.invalidateQueries({ queryKey: ["admin", "subjects"] })
             queryClient.invalidateQueries({ queryKey: ["math-special"] })
             setNewSubjectName('')
+            setNewSubjectCode('')
         },
         onError: (err: any) => toast.error(err.message || 'Failed to add subject')
     })
@@ -214,6 +216,7 @@ export default function AdminDashboard() {
     const handleCreateSubject = (e?: React.FormEvent) => {
         if (e) e.preventDefault();
         const trimmed = newSubjectName.trim();
+        const trimmedCode = newSubjectCode.trim();
         if (!trimmed) {
             toast.error('Please enter a subject name');
             return;
@@ -223,15 +226,22 @@ export default function AdminDashboard() {
             return;
         }
         const semNum = parseInt(newSubjectSem, 10);
+        const normalizedCode = trimmedCode.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         const exists = subjects.some((s: Subject) =>
-            s.name.toLowerCase() === trimmed.toLowerCase() &&
-            s.semester_number === semNum
+            s.semester_number === semNum && (
+                s.name.toLowerCase() === trimmed.toLowerCase() ||
+                (normalizedCode && s.slug.toLowerCase() === normalizedCode)
+            )
         );
         if (exists) {
-            toast.error(`"${trimmed}" already exists in Semester ${semNum}`);
+            toast.error(`"${trimmed}" or code "${trimmedCode.toUpperCase()}" already exists in Semester ${semNum}`);
             return;
         }
-        createSubjectMutation.mutate({ name: trimmed, semesterNumber: semNum });
+        createSubjectMutation.mutate({
+            name: trimmed,
+            code: trimmedCode || undefined,
+            semesterNumber: semNum
+        });
     };
 
     const deleteSubjectMutation = useMutation({
@@ -803,7 +813,7 @@ export default function AdminDashboard() {
 
                     {/* Subject Directory */}
                     <section className="space-y-4">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                             <div>
                                 <h2 className="font-heading font-bold text-lg text-foreground">
                                     Subject Registry by Semester
@@ -815,7 +825,14 @@ export default function AdminDashboard() {
                             <form onSubmit={handleCreateSubject} className="flex flex-wrap items-center gap-2">
                                 <input
                                     type="text"
-                                    placeholder="e.g. Operating Systems"
+                                    placeholder="Course code (e.g. CSE111)"
+                                    value={newSubjectCode}
+                                    onChange={e => setNewSubjectCode(e.target.value.toUpperCase())}
+                                    className="px-3 py-1.5 text-xs font-mono uppercase rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-40 sm:w-44"
+                                />
+                                <input
+                                    type="text"
+                                    placeholder="Subject name (e.g. Operating Systems)"
                                     value={newSubjectName}
                                     onChange={e => setNewSubjectName(e.target.value)}
                                     className="px-3.5 py-1.5 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary font-medium w-48 sm:w-56"

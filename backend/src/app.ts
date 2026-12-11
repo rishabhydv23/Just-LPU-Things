@@ -29,14 +29,11 @@ app.set('trust proxy', 1); // Trust first-hop proxy (Render/Cloudflare)
 
 app.use(visitorTracker);
 
-app.use((req, _res, next) => {
-    console.log(`[DEBUG] Request: ${req.method} ${req.url}`);
-    next();
-});
-
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 300, // Temporarily increased for debugging/testing environments
+    max: 100,
+    standardHeaders: true,
+    legacyHeaders: false,
     message: { success: false, error: { message: 'Too many authentication attempts, please try again later.' } }
 });
 
@@ -49,8 +46,15 @@ app.use(helmet({
     referrerPolicy: { policy: 'no-referrer' }
 }));
 
+const allowedOrigins = [
+    env.FRONTEND_URL,
+    'https://www.justlputhings.com',
+    'https://just-lpu-things.vercel.app',
+    ...(env.NODE_ENV !== 'production' ? ['http://localhost:3000', 'http://localhost:3001'] : [])
+];
+
 app.use(cors({
-    origin: [env.FRONTEND_URL, 'https://www.justlputhings.com', 'https://just-lpu-things.vercel.app', 'http://localhost:3000', 'http://localhost:3001'],
+    origin: allowedOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     exposedHeaders: ['Authorization'] // Ensure frontend can see/interact with auth headers if needed

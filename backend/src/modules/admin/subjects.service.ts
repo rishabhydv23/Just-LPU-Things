@@ -51,7 +51,7 @@ export class AdminSubjectsService {
         }
     }
 
-    static async createSubject(adminId: string, name: string, semesterNumber: number) {
+    static async createSubject(adminId: string, name: string, semesterNumber: number, code?: string) {
         const client = await pool.connect();
         try {
             await client.query('BEGIN');
@@ -66,18 +66,23 @@ export class AdminSubjectsService {
 
             const semesterId = semRes.rows[0].id;
 
-            // 2. Check for duplicates in the same semester (case-insensitive)
+            // 2. Generate slug from course code if provided, else from subject name
+            const rawSlugSource = code && code.trim() ? code.trim() : name;
+            const slug = slugify(rawSlugSource, { lower: true, strict: true });
+
+            if (!slug) {
+                throw { statusCode: 400, message: 'Invalid subject name or course code.' };
+            }
+
+            // 3. Check for duplicate name or course code (slug) in the same semester
             const duplicateRes = await client.query(
-                'SELECT id FROM subjects WHERE semester_id = $1 AND LOWER(name) = LOWER($2) LIMIT 1',
-                [semesterId, name]
+                'SELECT id FROM subjects WHERE semester_id = $1 AND (LOWER(name) = LOWER($2) OR slug = $3) LIMIT 1',
+                [semesterId, name, slug]
             );
 
             if (duplicateRes.rows.length > 0) {
-                throw { statusCode: 409, message: `Subject "${name}" already exists in Semester ${semesterNumber}.` };
+                throw { statusCode: 409, message: `Subject "${name}" or course code "${slug.toUpperCase()}" already exists in Semester ${semesterNumber}.` };
             }
-
-            // 3. Generate slug
-            const slug = slugify(name, { lower: true, strict: true });
 
             // 4. Insert Subject
             const insertRes = await client.query(
@@ -91,7 +96,7 @@ export class AdminSubjectsService {
             await client.query(
                 `INSERT INTO audit_logs (admin_id, action, entity_type, entity_id, metadata)
                  VALUES ($1, $2, $3, $4, $5)`,
-                [adminId, 'CREATE_SUBJECT', 'subject', subjectId, JSON.stringify({ name, semester: semesterNumber })]
+                [adminId, 'CREATE_SUBJECT', 'subject', subjectId, JSON.stringify({ name, slug, semester: semesterNumber })]
             );
 
             await client.query('COMMIT');
